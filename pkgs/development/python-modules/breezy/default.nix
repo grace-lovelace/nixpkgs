@@ -25,6 +25,13 @@
   setuptools-gettext,
   setuptools-rust,
   testers,
+
+  # Groups from optional-dependencies to include
+  enabledExtras ? [
+    "launchpad"
+    "fastimport"
+    "github"
+  ],
 }:
 
 buildPythonPackage rec {
@@ -70,9 +77,7 @@ buildPythonPackage rec {
     tzlocal
     urllib3
   ]
-  ++ optional-dependencies.launchpad
-  ++ optional-dependencies.fastimport
-  ++ optional-dependencies.github;
+  ++ lib.concatMap (name: optional-dependencies.${name}) enabledExtras;
 
   optional-dependencies = {
     launchpad = [ launchpadlib ];
