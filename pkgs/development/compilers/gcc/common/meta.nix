@@ -33,5 +33,9 @@ in
   ];
   mainProgram = "${targetPrefix}gcc";
 
-  identifiers.cpeParts = lib.meta.cpeFullVersionWithVendor "gnu" version;
+  identifiers.cpeParts = lib.meta.cpeFullVersionWithVendor "gnu" version // {
+
+    product = "gcc";
+
+  };
 }
