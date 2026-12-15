@@ -262,6 +262,10 @@ stdenv.mkDerivation (finalAttrs: {
     ];
     priority = 6; # lower priority than coreutils ("kill") and shadow ("login" etc.) packages
 
-    identifiers.cpeParts = lib.meta.cpeFullVersionWithVendor "kernel" finalAttrs.version;
+    identifiers.cpeParts = lib.meta.cpeFullVersionWithVendor "kernel" finalAttrs.version // {
+
+      product = "util-linux";
+
+    };
   };
 })
