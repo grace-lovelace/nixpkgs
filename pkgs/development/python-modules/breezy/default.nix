@@ -10,6 +10,7 @@
   fastbencode,
   fastimport,
   pygithub,
+  runCommand,
   libiconv,
   merge3,
   patiencediff,
@@ -27,7 +28,7 @@
   testers,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "breezy";
   version = "3.3.21";
   pyproject = true;
@@ -35,7 +36,7 @@ buildPythonPackage rec {
   src = fetchFromGitHub {
     owner = "breezy-team";
     repo = "breezy";
-    tag = "brz-${version}";
+    tag = "brz-${finalAttrs.version}";
     hash = "sha256-S8YHFEWiSnkBFO75jMuEcvVZSnoV9SGCH/Ueodq2zow=";
   };
 
@@ -70,9 +71,9 @@ buildPythonPackage rec {
     tzlocal
     urllib3
   ]
-  ++ optional-dependencies.launchpad
-  ++ optional-dependencies.fastimport
-  ++ optional-dependencies.github;
+  ++ finalAttrs.passthru.optional-dependencies.launchpad
+  ++ finalAttrs.passthru.optional-dependencies.fastimport
+  ++ finalAttrs.passthru.optional-dependencies.github;
 
   optional-dependencies = {
     launchpad = [ launchpadlib ];
@@ -94,7 +95,7 @@ buildPythonPackage rec {
   '';
 
   postInstall = ''
-    buildPythonPath "$out ${toString dependencies}"
+    buildPythonPath "$out ${toString finalAttrs.passthru.dependencies}"
     wrapProgram $out/bin/brz --prefix PYTHONPATH : "$program_PYTHONPATH"
 
     # symlink for bazaar compatibility
@@ -113,14 +114,30 @@ buildPythonPackage rec {
       package = breezy;
       command = "HOME=$TMPDIR brz --version";
     };
+    # Removing a dependency by override must also remove it from the brz wrapper
+    tests.override-dependencies =
+      let
+        withoutGithub = breezy.overridePythonAttrs (old: {
+          dependencies = lib.subtractLists old.optional-dependencies.github old.dependencies;
+        });
+      in
+      runCommand "breezy-test-override-dependencies" { } ''
+        grep -qF ${pygithub} ${breezy}/bin/brz
+        if grep -qF ${pygithub} ${withoutGithub}/bin/brz; then
+          echo "brz wrapper still refers to pygithub" >&2
+          exit 1
+        fi
+        HOME=$TMPDIR ${withoutGithub}/bin/brz --version
+        touch $out
+      '';
   };
 
   meta = {
     description = "Friendly distributed version control system";
     homepage = "https://www.breezy-vcs.org/";
-    changelog = "https://github.com/breezy-team/breezy/blob/${src.tag}/doc/en/release-notes/brz-${lib.versions.majorMinor version}.txt";
+    changelog = "https://github.com/breezy-team/breezy/blob/${finalAttrs.src.tag}/doc/en/release-notes/brz-${lib.versions.majorMinor finalAttrs.version}.txt";
     license = lib.licenses.gpl2Plus;
     maintainers = [ ];
     mainProgram = "brz";
   };
-}
+})
